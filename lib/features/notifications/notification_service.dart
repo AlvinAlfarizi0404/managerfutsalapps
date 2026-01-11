@@ -1,16 +1,36 @@
+import 'package:hive_flutter/hive_flutter.dart';
 import 'notification_model.dart';
 
 class NotificationService {
+  // ===== SINGLETON =====
   static final NotificationService _instance =
       NotificationService._internal();
   factory NotificationService() => _instance;
   NotificationService._internal();
 
-  final List<AppNotification> notifications = [];
+  // ===== HIVE BOX =====
+  Box<AppNotification> get _box =>
+      Hive.box<AppNotification>('notifications');
 
+  // ===== AMBIL SEMUA NOTIF (TERBARU DI ATAS) =====
+  List<AppNotification> get notifications =>
+      _box.values.toList().reversed.toList();
+
+  // ===== TAMBAH NOTIF =====
   void addNotification(AppNotification notif) {
-    notifications.insert(0, notif);
+    _box.add(notif);
   }
 
-  int get count => notifications.length;
+  // ===== JUMLAH NOTIF =====
+  int get count => _box.length;
+
+  // ===== HAPUS SEMUA NOTIF =====
+  void clearAll() {
+    _box.clear();
+  }
+
+  // ===== HAPUS SATU NOTIF (OPSIONAL, NILAI PLUS) =====
+  void deleteAt(int index) {
+    _box.deleteAt(index);
+  }
 }

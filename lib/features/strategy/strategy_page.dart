@@ -1,4 +1,10 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:path_provider/path_provider.dart';
+
 import '../players/player_service.dart';
 import '../notifications/notification_service.dart';
 import '../notifications/notification_model.dart';
@@ -13,9 +19,12 @@ class StrategyPage extends StatefulWidget {
 
 class _StrategyPageState extends State<StrategyPage> {
   final PlayerService playerService = PlayerService();
+  final NotificationService notificationService = NotificationService();
   final TabControllerService tabController = TabControllerService();
 
   static const double tokenSize = 52;
+  final GlobalKey _repaintKey = GlobalKey();
+
   late List<Offset> positions;
 
   Offset _defaultPos(int i) => Offset(20, 80.0 + i * 70);
@@ -24,7 +33,6 @@ class _StrategyPageState extends State<StrategyPage> {
   void initState() {
     super.initState();
     final players = playerService.players;
-
     positions = List.generate(
       players.length,
       (i) => playerService.getSavedPosition(i) ?? _defaultPos(i),
@@ -75,30 +83,59 @@ class _StrategyPageState extends State<StrategyPage> {
     });
   }
 
-  // ===== SIMPAN STRATEGI =====
-  void _save() {
+  // ===== EXPORT STRATEGI KE PNG =====
+  Future<String> _exportStrategy() async {
+    final boundary =
+        _repaintKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
+
+    final ui.Image image = await boundary.toImage(pixelRatio: 3);
+    final byteData =
+        await image.toByteData(format: ui.ImageByteFormat.png);
+
+    final pngBytes = byteData!.buffer.asUint8List();
+
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File(
+      '${dir.path}/strategi_${DateTime.now().millisecondsSinceEpoch}.png',
+    );
+
+    await file.writeAsBytes(pngBytes);
+    return file.path;
+  }
+
+  // ===== SIMPAN + NOTIF =====
+  Future<void> _saveStrategy() async {
     for (int i = 0; i < positions.length; i++) {
       playerService.savePosition(i, positions[i]);
     }
 
-    // 🔔 TAMBAH NOTIFIKASI
-    NotificationService().addNotification(
+    final imagePath = await _exportStrategy();
+
+    notificationService.addNotification(
       AppNotification(
         title: 'Strategi Disimpan',
-        message: 'Tap untuk mengunduh strategi',
+        message: 'Tap untuk share strategi ke WhatsApp',
         time: DateTime.now(),
+        imagePath: imagePath,
       ),
     );
 
-    // 🔥 PINDAH KE TAB NOTIFIKASI
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Strategi berhasil disimpan')),
+    );
+
+    // pindah ke tab NOTIFIKASI
     tabController.index.value = 3;
   }
 
-  // ===== BATAS LAPANGAN =====
-  Offset _clamp(Offset n, double w, double h) => Offset(
-        n.dx.clamp(0, w - tokenSize),
-        n.dy.clamp(0, h - tokenSize),
-      );
+  // ===== BATAS AREA LAPANGAN =====
+  Offset _clamp(Offset n, double w, double h) {
+    final dx = n.dx.clamp(0.0, w - tokenSize);
+    final dy = n.dy.clamp(0.0, h - tokenSize);
+    return Offset(dx, dy);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -108,73 +145,76 @@ class _StrategyPageState extends State<StrategyPage> {
       appBar: AppBar(
         title: const Text('Strategi Futsal'),
         backgroundColor: const Color(0xFF2F6BFF),
+        centerTitle: true,
         actions: [
           IconButton(
-            icon: const Icon(Icons.auto_fix_high),
             tooltip: 'Formasi Otomatis',
-            onPressed: _autoFormation,
+            icon: const Icon(Icons.auto_fix_high),
+            onPressed: players.isNotEmpty ? _autoFormation : null,
           ),
           IconButton(
+            tooltip: 'Simpan & Export',
             icon: const Icon(Icons.save),
-            tooltip: 'Simpan Strategi',
-            onPressed: players.isNotEmpty ? _save : null,
+            onPressed: players.isNotEmpty ? _saveStrategy : null,
           ),
         ],
       ),
-      body: LayoutBuilder(
-        builder: (_, c) => Stack(
-          children: [
-            // ===== LAPANGAN =====
-            Positioned.fill(
-              child: Image.asset(
-                'assets/futsal_field.png',
-                fit: BoxFit.cover,
-              ),
-            ),
-
-            // ===== TOKEN PEMAIN =====
-            for (int i = 0; i < players.length; i++)
-              Positioned(
-                left: positions[i].dx,
-                top: positions[i].dy,
-                child: GestureDetector(
-                  onPanUpdate: (d) {
-                    setState(() {
-                      positions[i] = _clamp(
-                        positions[i] + d.delta,
-                        c.maxWidth,
-                        c.maxHeight,
-                      );
-                    });
-                  },
-                  child: Container(
-                    width: tokenSize,
-                    height: tokenSize,
-                    decoration: BoxDecoration(
-                      color: _color(players[i].position),
-                      shape: BoxShape.circle,
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Colors.black26,
-                          blurRadius: 4,
-                        ),
-                      ],
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      players[i].name[0].toUpperCase(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+      body: players.isEmpty
+          ? const Center(child: Text('Belum ada pemain'))
+          : LayoutBuilder(
+              builder: (_, c) => RepaintBoundary(
+                key: _repaintKey,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Image.asset(
+                        'assets/futsal_field.png',
+                        fit: BoxFit.cover,
                       ),
                     ),
-                  ),
+                    for (int i = 0; i < players.length; i++)
+                      Positioned(
+                        left: positions[i].dx,
+                        top: positions[i].dy,
+                        child: GestureDetector(
+                          onPanUpdate: (d) {
+                            setState(() {
+                              positions[i] = _clamp(
+                                positions[i] + d.delta,
+                                c.maxWidth,
+                                c.maxHeight,
+                              );
+                            });
+                          },
+                          child: Container(
+                            width: tokenSize,
+                            height: tokenSize,
+                            decoration: BoxDecoration(
+                              color: _color(players[i].position),
+                              shape: BoxShape.circle,
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Colors.black26,
+                                  blurRadius: 4,
+                                ),
+                              ],
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              players[i].name[0].toUpperCase(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-          ],
-        ),
-      ),
+            ),
     );
   }
 }

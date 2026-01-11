@@ -1,136 +1,172 @@
 import 'package:flutter/material.dart';
 import '../../main_layout.dart';
+import 'auth_service.dart';
 
-class LoginPage extends StatelessWidget {
+class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
+
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  final TextEditingController usernameCtrl = TextEditingController();
+  final TextEditingController passwordCtrl = TextEditingController();
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(
-        children: [
-          // ===== BACKGROUND =====
-          Positioned.fill(
-            child: Image.asset(
-              'assets/bg.png', // ganti sendiri nanti
-              fit: BoxFit.cover,
-            ),
-          ),
+      resizeToAvoidBottomInset: false, // 🔒 STABIL (TIDAK GESER)
+      backgroundColor: const Color(0xFF2F6BFF),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // ===== LOGO =====
+              Image.asset(
+                'assets/icon.png',
+                width: 90,
+              ),
 
-          // ===== CONTENT =====
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 40),
+              const SizedBox(height: 16),
 
-                  // ===== ICON / LOGO (KIRI) =====
-                  Image.asset(
-                    'assets/icon.png', // logo/icon
-                    width: 220,
-                  ),
+              // ===== TITLE =====
+              const Text(
+                'Futsal Manager',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
 
-                  const SizedBox(height: 40),
+              const SizedBox(height: 6),
 
-                  // ===== USERNAME =====
-                  _label('Username'),
-                  _inputField('Username'),
+              const Text(
+                'Kelola tim futsal kamu',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Colors.white70,
+                ),
+              ),
 
-                  const SizedBox(height: 20),
+              const SizedBox(height: 36),
 
-                  // ===== CLUB NAME =====
-                  _label('Club Name'),
-                  _inputField('Club Name'),
+              // ===== CARD LOGIN =====
+              Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Colors.black26,
+                      blurRadius: 12,
+                      offset: Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    // USERNAME
+                    _inputField(
+                      controller: usernameCtrl,
+                      hint: 'Username',
+                      icon: Icons.person,
+                    ),
 
-                  const SizedBox(height: 20),
+                    const SizedBox(height: 16),
 
-                  // ===== PASSWORD =====
-                  _label('Password'),
-                  _inputField('Password', obscure: true),
+                    // PASSWORD
+                    _inputField(
+                      controller: passwordCtrl,
+                      hint: 'Password',
+                      icon: Icons.lock,
+                      obscure: true,
+                    ),
 
-                  const SizedBox(height: 40),
+                    const SizedBox(height: 26),
 
-                  // ===== LOGIN BUTTON =====
-                  Center(
-                    child: SizedBox(
-                      width: 160,
-                      height: 46,
+                    // LOGIN BUTTON (LOGIC ASLI)
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
                       child: ElevatedButton(
-                        onPressed: () {
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => MainLayout(),
-                            ),
-                          );
-                        },
+                        onPressed: _login, // 🔥 TETAP PAKE LOGIC LAMA
                         style: ElevatedButton.styleFrom(
-                          backgroundColor:
-                              Colors.white.withOpacity(0.85),
-                          elevation: 0,
+                          backgroundColor: const Color(0xFF2F6BFF),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
                         child: const Text(
-                          'LOGIN',
+                          'Login',
                           style: TextStyle(
-                            fontSize: 18,
+                            fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF2F6BFF),
+                            color: Colors.white,
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  // ===== LABEL =====
-  Widget _label(String text) {
-    return Text(
-      text,
-      style: const TextStyle(
-        color: Colors.white,
-        fontWeight: FontWeight.w600,
-        fontSize: 14,
-      ),
+  // ===== LOGIN LOGIC (TIDAK DIUBAH) =====
+  void _login() async {
+    if (usernameCtrl.text.isEmpty || passwordCtrl.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Username & password wajib diisi')),
+      );
+      return;
+    }
+
+    final success = await AuthService.login(
+      usernameCtrl.text,
+      passwordCtrl.text,
     );
+
+    if (!mounted) return;
+
+    if (success) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => MainLayout()),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Login gagal')),
+      );
+    }
   }
 
   // ===== INPUT FIELD =====
-  Widget _inputField(String hint, {bool obscure = false}) {
+  Widget _inputField({
+    required TextEditingController controller,
+    required String hint,
+    required IconData icon,
+    bool obscure = false,
+  }) {
     return TextField(
+      controller: controller,
       obscureText: obscure,
-      style: const TextStyle(color: Colors.white),
       decoration: InputDecoration(
+        prefixIcon: Icon(icon, color: Colors.grey),
         hintText: hint,
-        hintStyle: const TextStyle(color: Colors.white70),
         filled: true,
-        fillColor: Colors.white.withOpacity(0.2),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 18,
-          vertical: 14,
-        ),
+        fillColor: Colors.grey.shade100,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Colors.white, width: 2),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Colors.white, width: 2),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Colors.white, width: 2),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide.none,
         ),
       ),
     );

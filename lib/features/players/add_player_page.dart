@@ -12,6 +12,7 @@ class _AddPlayerPageState extends State<AddPlayerPage> {
   final TextEditingController nameCtrl = TextEditingController();
   final TextEditingController ageCtrl = TextEditingController();
   final TextEditingController heightCtrl = TextEditingController();
+  final TextEditingController phoneCtrl = TextEditingController(); // 🔥 BARU
 
   String selectedPosition = 'Anchor';
 
@@ -21,6 +22,50 @@ class _AddPlayerPageState extends State<AddPlayerPage> {
     'Pivot',
     'Kiper',
   ];
+
+  @override
+  void dispose() {
+    nameCtrl.dispose();
+    ageCtrl.dispose();
+    heightCtrl.dispose();
+    phoneCtrl.dispose(); // 🔥 BARU
+    super.dispose();
+  }
+
+  void _savePlayer() {
+    // ===== VALIDASI =====
+    if (nameCtrl.text.trim().isEmpty ||
+        ageCtrl.text.trim().isEmpty ||
+        heightCtrl.text.trim().isEmpty ||
+        phoneCtrl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Semua field wajib diisi')),
+      );
+      return;
+    }
+
+    final int? age = int.tryParse(ageCtrl.text);
+    final int? height = int.tryParse(heightCtrl.text);
+
+    if (age == null || height == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Umur dan tinggi harus berupa angka')),
+      );
+      return;
+    }
+
+    // ===== BUAT PLAYER =====
+    final player = Player(
+      name: nameCtrl.text.trim(),
+      position: selectedPosition,
+      age: age,
+      height: height,
+      phone: phoneCtrl.text.trim(), // 🔥 WAJIB
+    );
+
+    // ===== KIRIM KE HALAMAN SEBELUMNYA =====
+    Navigator.pop(context, player);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,9 +86,9 @@ class _AddPlayerPageState extends State<AddPlayerPage> {
               textType: TextInputType.text,
             ),
 
-            // ===== POSISI (DROPDOWN) =====
+            // ===== POSISI =====
             DropdownButtonFormField<String>(
-              value: selectedPosition,
+              initialValue: selectedPosition,
               decoration: const InputDecoration(
                 labelText: 'Posisi',
                 border: OutlineInputBorder(),
@@ -57,9 +102,11 @@ class _AddPlayerPageState extends State<AddPlayerPage> {
                   )
                   .toList(),
               onChanged: (value) {
-                setState(() {
-                  selectedPosition = value!;
-                });
+                if (value != null) {
+                  setState(() {
+                    selectedPosition = value;
+                  });
+                }
               },
             ),
 
@@ -79,6 +126,13 @@ class _AddPlayerPageState extends State<AddPlayerPage> {
               textType: TextInputType.number,
             ),
 
+            // ===== NOMOR WHATSAPP =====
+            _inputField(
+              controller: phoneCtrl,
+              label: 'Nomor WhatsApp',
+              textType: TextInputType.phone,
+            ),
+
             const SizedBox(height: 24),
 
             // ===== SIMPAN =====
@@ -89,27 +143,7 @@ class _AddPlayerPageState extends State<AddPlayerPage> {
                   backgroundColor: const Color(0xFF2F6BFF),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                onPressed: () {
-                  if (nameCtrl.text.isEmpty ||
-                      ageCtrl.text.isEmpty ||
-                      heightCtrl.text.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Semua field wajib diisi'),
-                      ),
-                    );
-                    return;
-                  }
-
-                  final player = Player(
-                    name: nameCtrl.text,
-                    position: selectedPosition,
-                    age: int.parse(ageCtrl.text),
-                    height: int.parse(heightCtrl.text),
-                  );
-
-                  Navigator.pop(context, player);
-                },
+                onPressed: _savePlayer,
                 child: const Text(
                   'SIMPAN',
                   style: TextStyle(

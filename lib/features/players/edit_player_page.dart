@@ -12,30 +12,48 @@ class EditPlayerPage extends StatefulWidget {
 
 class _EditPlayerPageState extends State<EditPlayerPage> {
   late TextEditingController nameCtrl;
-  late TextEditingController positionCtrl;
   late TextEditingController ageCtrl;
   late TextEditingController heightCtrl;
+  late TextEditingController phoneCtrl;
+
+  String selectedPosition = 'Anchor';
+
+  final List<String> positions = [
+    'Anchor',
+    'Flank',
+    'Pivot',
+    'Kiper',
+  ];
 
   @override
   void initState() {
     super.initState();
-
-    // ✅ ISI DATA LAMA KE FORM
     nameCtrl = TextEditingController(text: widget.player.name);
-    positionCtrl = TextEditingController(text: widget.player.position);
-    ageCtrl =
-        TextEditingController(text: widget.player.age.toString());
-    heightCtrl =
-        TextEditingController(text: widget.player.height.toString());
+    ageCtrl = TextEditingController(text: widget.player.age.toString());
+    heightCtrl = TextEditingController(text: widget.player.height.toString());
+    phoneCtrl = TextEditingController(text: widget.player.phone);
+    selectedPosition = widget.player.position;
   }
 
   @override
   void dispose() {
     nameCtrl.dispose();
-    positionCtrl.dispose();
     ageCtrl.dispose();
     heightCtrl.dispose();
+    phoneCtrl.dispose();
     super.dispose();
+  }
+
+  void _updatePlayer() {
+    final updatedPlayer = Player(
+      name: nameCtrl.text.trim(),
+      position: selectedPosition,
+      age: int.parse(ageCtrl.text),
+      height: int.parse(heightCtrl.text),
+      phone: phoneCtrl.text.trim(),
+    );
+
+    Navigator.pop(context, updatedPlayer);
   }
 
   @override
@@ -44,69 +62,114 @@ class _EditPlayerPageState extends State<EditPlayerPage> {
       appBar: AppBar(
         title: const Text('Edit Pemain'),
         backgroundColor: const Color(0xFF2F6BFF),
+        centerTitle: true,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            _input(nameCtrl, 'Nama Pemain'),
-            _input(positionCtrl, 'Posisi'),
-            _input(ageCtrl, 'Umur', number: true),
-            _input(heightCtrl, 'Tinggi Badan (cm)', number: true),
 
-            const SizedBox(height: 24),
+      // 🔥 FIX OVERFLOW TOTAL
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            MediaQuery.of(context).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            children: [
+              _inputField(
+                controller: nameCtrl,
+                label: 'Nama Pemain',
+                type: TextInputType.text,
+              ),
 
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  // ✅ KIRIM DATA BARU KE HALAMAN SEBELUMNYA
-                  final updatedPlayer = Player(
-                    name: nameCtrl.text,
-                    position: positionCtrl.text,
-                    age: int.parse(ageCtrl.text),
-                    height: int.parse(heightCtrl.text),
-                  );
+              const SizedBox(height: 12),
 
-                  Navigator.pop(context, updatedPlayer);
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2F6BFF),
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 14),
+              DropdownButtonFormField<String>(
+                value: selectedPosition,
+                decoration: const InputDecoration(
+                  labelText: 'Posisi',
+                  border: OutlineInputBorder(),
                 ),
-                child: const Text(
-                  'UPDATE',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                items: positions
+                    .map(
+                      (p) => DropdownMenuItem(
+                        value: p,
+                        child: Text(p),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (val) {
+                  if (val != null) {
+                    setState(() => selectedPosition = val);
+                  }
+                },
+              ),
+
+              const SizedBox(height: 12),
+
+              _inputField(
+                controller: ageCtrl,
+                label: 'Umur',
+                type: TextInputType.number,
+              ),
+
+              const SizedBox(height: 12),
+
+              _inputField(
+                controller: heightCtrl,
+                label: 'Tinggi Badan (cm)',
+                type: TextInputType.number,
+              ),
+
+              const SizedBox(height: 12),
+
+              _inputField(
+                controller: phoneCtrl,
+                label: 'Nomor WhatsApp',
+                type: TextInputType.phone,
+              ),
+
+              const SizedBox(height: 28),
+
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: _updatePlayer,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF2F6BFF),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'UPDATE PEMAIN',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  // ===== INPUT FIELD =====
-  Widget _input(
-    TextEditingController controller,
-    String hint, {
-    bool number = false,
+  Widget _inputField({
+    required TextEditingController controller,
+    required String label,
+    required TextInputType type,
   }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
-        controller: controller,
-        keyboardType:
-            number ? TextInputType.number : TextInputType.text,
-        decoration: InputDecoration(
-          hintText: hint,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+    return TextField(
+      controller: controller,
+      keyboardType: type,
+      decoration: InputDecoration(
+        labelText: label,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
         ),
       ),
     );
